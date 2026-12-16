@@ -1,0 +1,425 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[portuguese]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+
+% Configurações de cores para o código fonte
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\title{\textbf{Modelagem GLARMA Gama com Sazonalidades Harmônicas aplicada a Concentrações de $PM_{2,5}$ (Estação EAMA11)}}
+\author{\textbf{Estudo Multiescala: Horário, Diário e Semanal}}
+\date{Junho de 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Este relatório descreve o processo de ajuste e avaliação de modelos autorregressivos de médias móveis generalizados lineares (GLARMA) com distribuição Gama aplicados às concentrações de material particulado fino ($PM_{2,5}$) coletados na estação EAMA11. O estudo avalia de forma sistemática a série em três agregações temporais distintas: horária (dados originais com 39.170 observações), média diária (1.632 observações) e média semanal (233 observações). Testaram-se diferentes especificações de regressão contendo componentes de sazonalidade harmônica (de ciclos de 12 horas até ciclos anuais de 365,25 dias) e estruturas de correlação temporal. Os resultados indicam que a agregação temporal amortece as flutuações rápidas de ruído, deslocando a dominância sazonal de frequências curtas (ciclo diário/semanal) para ciclos macroclimáticos (anual).
+\end{abstract}
+
+\section{Introdução}
+O material particulado com diâmetro aerodinâmico menor que $2,5\ \mu m$ ($PM_{2,5}$) representa um dos poluentes atmosféricos mais nocivos à saúde humana devido à sua capacidade de penetração profunda no sistema respiratório. A modelagem estatística destas concentrações é de extrema importância para previsão e estabelecimento de políticas de controle de poluição.
+
+Modelos de regressão convencionais frequentemente falham ao modelar tais dados pela presença de forte autocorrelação temporal e não-normalidade (os dados de concentração são puramente positivos e tipicamente assimétricos à direita). Os modelos GLARMA (Generalized Linear Autoregressive Moving Average) contornam essas limitações ao acoplar uma estrutura de regressão linear generalizada (GLM) com um processo autorregressivo que modela a persistência temporal diretamente nos resíduos. Este trabalho apresenta uma análise comparativa do ajuste de modelos GLARMA na distribuição Gama sob diferentes sazonalidades harmônicas e escalas de agregação (horária, diária e semanal).
+
+\section{Metodologia Teórica}
+\subsection{O Modelo GLARMA Gama}
+Seja $Y_t$ a concentração média observada de $PM_{2,5}$ no instante temporal $t$. Condicionado ao histórico passado, assume-se que $Y_t$ segue uma distribuição Gama com função de ligação logarítmica ($\log$). A função de densidade de probabilidade condicional de $Y_t$ é dada por:
+\begin{equation}
+f(y_t | \mu_t, \nu) = \frac{\nu^\nu}{\Gamma(\nu) \mu_t^\nu} y_t^{\nu - 1} \exp\left( - \frac{\nu y_t}{\mu_t} \right), \quad y_t > 0
+\end{equation}
+onde $\mu_t = E[Y_t | \mathcal{F}_{t-1}]$ é a média condicional, $\nu > 0$ é o parâmetro de forma (shape parameter) associado à dispersão, e $\Gamma(\cdot)$ é a função Gama.
+
+O preditor linear $W_t$ está relacionado à média por meio da função de ligação $\log$:
+\begin{equation}
+\log(\mu_t) = W_t = \mathbf{x}_t^T \boldsymbol{\beta} + z_t
+\end{equation}
+onde $\mathbf{x}_t$ é o vetor de covariáveis no tempo $t$ (incluindo intercepto e harmônicas sazonais), $\boldsymbol{\beta}$ é o vetor de coeficientes de regressão a ser estimado, e $z_t$ representa a componente autorregressiva generalizada nos resíduos.
+
+A componente autorregressiva $z_t$ para uma estrutura de lags autorregressivos arbitrários $\{d_1, d_2, \dots, d_p\}$ é descrita recursivamente por:
+\begin{equation}
+z_t = \sum_{j=1}^p \phi_j (z_{t-d_j} + e_{t-d_j})
+\end{equation}
+onde $\phi_j$ são os coeficientes autorregressivos e $e_t$ é o resíduo padronizado de Pearson:
+\begin{equation}
+e_t = \frac{y_t - \mu_t}{\mu_t}
+\end{equation}
+
+A contribuição da log-verossimilhança condicional para o tempo $t$ é expressa por:
+\begin{equation}
+\ell_t(y_t; \mu_t, \nu) = \nu \log\left(\frac{\nu}{\mu_t}\right) - \log\Gamma(\nu) + (\nu - 1)\log(y_t) - \frac{\nu y_t}{\mu_t}
+\end{equation}
+A maximização da função de verossimilhança acumulada $L = -\sum_{t=1}^n \ell_t$ é efetuada por meio do algoritmo de otimização quase-Newton L-BFGS-B.
+
+\subsection{Sazonalidades Harmônicas}
+Para representar padrões cíclicos regulares (sazonalidades), são incluídas no vetor de regressão $\mathbf{x}_t$ funções seno e cosseno (harmônicas):
+\begin{equation}
+\sin\left(\frac{2\pi t}{T}\right) \quad \text{e} \quad \cos\left(\frac{2\pi t}{T}\right)
+\end{equation}
+onde $T$ representa o período do ciclo na escala de tempo adotada.
+
+\subsection{Implementação da Likelihood Genérica}
+A estimação dos parâmetros de todos os modelos é conduzida no software R por meio da função de verossimilhança genérica descrita na Listagem~\ref{list:like_general}.
+
+\begin{lstlisting}[language=R, caption={Codigo fonte da funcao de verossimilhanca generica (like\_general.R)}, label=list:like_general]
+# Funcao de verossimilhanca generica para modelo GLARMA Gama com lags arbitrarios
+Like_general <- function(Parametros, y, nb, np, nq, x, lags, ind) {
+  n  <- length(y)
+  b1 <- as.matrix(Parametros[1:nb])
+  fi <- Parametros[(1+nb):(nb+np)]
+  nu <- Parametros[length(Parametros)]
+  
+  # Salvaguarda para garantir parametro de forma positivo
+  if (nu <= 0) {
+    if (ind == 0) return(1e10)
+    return(NULL)
+  }
+  
+  z    <- rep(0, n)
+  w    <- rep(0, n)
+  mi   <- rep(0, n)
+  erro <- rep(0, n)
+  
+  w[1]    <- x[1, ] %*% b1
+  mi[1]   <- exp(w[1])
+  erro[1] <- (y[1] - mi[1]) / mi[1]
+  
+  L <- nu * log(nu / mi[1]) - lgamma(nu) + (nu - 1) * log(y[1]) - (nu / mi[1]) * y[1]
+  
+  for (t in 2:n) {
+    # Componente autorregressiva generalizada para lags arbitrarios
+    z_t <- 0
+    for (j in 1:np) {
+      lag_j <- lags[j]
+      if (t > lag_j) {
+        z_t <- z_t + fi[j] * (z[t - lag_j] + erro[t - lag_j])
+      }
+    }
+    z[t] <- z_t
+    
+    w[t]    <- x[t, ] %*% b1 + z[t]
+    mi[t]   <- exp(w[t])
+    erro[t] <- (y[t] - mi[t]) / mi[t]
+    
+    L <- L + nu * log(nu / mi[t]) - lgamma(nu) + (nu - 1) * log(y[t]) - (nu / mi[t]) * y[t]
+  }
+  
+  L <- L * (-1)
+  
+  if (ind == 0) {
+    if (!is.finite(L)) return(1e10)
+    return(L)
+  }
+  
+  valores <- cbind(erro, z, mi)
+  return(valores)
+}
+\end{lstlisting}
+
+\subsubsection{Funcionalidades da Função de Verossimilhança}
+A função `Like\_general` possui os seguintes mecanismos de controle e cálculo:
+\begin{itemize}
+    \item \textbf{Gestão de Parâmetros}: O vetor de entrada `Parametros` é repartido nos coeficientes de regressão ($\boldsymbol{\beta}$), coeficientes autorregressivos ($\boldsymbol{\phi}$) e o parâmetro de forma ($\nu$).
+    \item \textbf{Cálculo Recursivo da Componente $z_t$}: O laço `for (t in 2:n)` varre a série no tempo, aplicando a defasagem parametrizada em `lags` sobre a soma acumulada de $z$ e dos resíduos brutos $e$.
+    \item \textbf{Estabilidade Numérica}: A restrição $\nu > 0$ é forçada. Se for violada, retorna um valor penalizado de verossimilhança ($10^{10}$) para guiar o otimizador para longe de regiões inválidas. Valores infinitos de verossimilhança também são tratados.
+\end{itemize}
+
+\section{Análise na Escala Horária (Dados Originais)}
+Na escala horária original, a base de dados conta com todas as **39.170 horas** registradas no arquivo. O processo consiste em ler a série original, tratar os dados e ajustar o modelo GLARMA sob diferentes configurações de sazonalidade e dependência temporal. A Listagem~\ref{list:ajuste_horario} descreve o código R utilizado no ajuste do Modelo 3 ($AR(1, 24)$ sazonal completo).
+
+\begin{lstlisting}[language=R, caption={Codigo fonte para processamento e ajuste do modelo horario (ajuste\_modelos.R)}, label=list:ajuste_horario]
+# 1. Carregamento e pre-processamento dos dados
+lines <- readLines("EAMA11-tendenciaKNN - Pagina1.csv", warn = FALSE)
+cleaned <- gsub('"', '', lines)
+cleaned <- gsub(',', '.', cleaned)
+vals <- as.numeric(cleaned)
+
+# Remove as duas primeiras linhas de cabecalho
+y <- vals[3:length(vals)]
+n <- length(y)
+
+# 2. Construcao das matrizes de covariaveis sazonais
+t_seq <- 1:n
+sin_d24   <- sin(2 * pi * t_seq / 24)      # Diaria 24h
+cos_d24   <- cos(2 * pi * t_seq / 24)
+sin_d12   <- sin(2 * pi * t_seq / 12)      # Sub-diaria 12h
+cos_d12   <- cos(2 * pi * t_seq / 12)
+sin_w168  <- sin(2 * pi * t_seq / 168)     # Semanal 168h
+cos_w168  <- cos(2 * pi * t_seq / 168)
+sin_a8760 <- sin(2 * pi * t_seq / 8760)    # Anual 8760h
+cos_a8760 <- cos(2 * pi * t_seq / 8760)
+
+x_saz <- cbind(1, sin_d24, cos_d24, sin_d12, cos_d12, sin_w168, cos_w168, sin_a8760, cos_a8760)
+nb_saz <- ncol(x_saz)
+
+# 3. Ajuste do Modelo 3: Sazonalidade Completa + AR(1, 24)
+init_params_m3 <- c(log(mean(y)), rep(0, nb_saz - 1), 0.5, 0.1, 2.0)
+fit_m3 <- optim(
+  par = init_params_m3,
+  fn = Like_general,
+  y = y,
+  nb = nb_saz,
+  np = 2,
+  nq = 0,
+  x = x_saz,
+  lags = c(1, 24),
+  ind = 0,
+  method = "L-BFGS-B",
+  lower = c(rep(-Inf, nb_saz), -0.999, -0.999, 0.001),
+  upper = c(rep(Inf, nb_saz), 0.999, 0.999, Inf),
+  control = list(trace = 1, maxit = 200)
+)
+\end{lstlisting}
+
+\subsubsection{Funcionalidades do Script de Ajuste Horário}
+O script da Listagem~\ref{list:ajuste_horario} conduz os seguintes passos lógicos:
+\begin{itemize}
+    \item \textbf{Tratamento Inicial de Texto}: O arquivo CSV original possui aspas e utiliza vírgulas como separador decimal. O script limpa as aspas com `gsub` e substitui as vírgulas por pontos antes da conversão para `numeric`.
+    \item \textbf{Construção de Harmônicas}: Cria harmônicas que refletem ciclos físicos reais em horas: $T=24$ (diário), $T=12$ (ciclo térmico/vento de meio dia), $T=168$ (padrão semanal de atividades industriais e urbanas) e $T=8760$ (ciclo anual de transição seca/chuva).
+    \item \textbf{Inicialização dos Parâmetros}: Define o intercepto inicial como o logaritmo da média dos dados. Os outros coeficientes são inicializados em zero. Os parâmetros autorregressivos recebem o valor de $0,5$ e $0,1$, e a dispersão inicial $\nu$ recebe $2,0$.
+    \item \textbf{Otimização Vinculada}: Aplica o método L-BFGS-B definindo os limites críticos inferiores e superiores (especialmente mantendo os coeficientes autorregressivos dentro do intervalo $[-0,999; 0,999]$ para garantir a estacionariedade).
+\end{itemize}
+
+O ajuste encontrou estimadores consistentes para cada uma das configurações testadas na escala horária.
+
+Os critérios AIC e BIC atestam de forma clara que o Modelo 3 (sazonalidade completa com lag $24$) descreve a dinâmica horária com maior perfeição (AIC mínimo de $208.963,2$). O lag autorregressivo de $24$ se provou vital para capturar a memória de 1 dia na escala horária.
+
+\section{Análise na Escala de Média Diária}
+Agrupando as $39.170$ observações horárias em médias diárias, obtivemos uma série com $1.632$ dias completos de amostragem. Empregando a estrutura autorregressiva **AR(1, 7)** (capturando lag 1 e lag 7 em dias), testaram-se sete modelos sazonais. para a série diária.
+
+Na escala diária, o modelo com **Sazonalidade Anual (M7)** sobressaiu-se notavelmente, reduzindo o AIC de $7950,592$ do Baseline para $7908,777$. A sazonalidade semestral (M6) também apresentou bom comportamento (AIC = $7947,519$), similar à semanal.
+
+\section{Análise na Escala de Média Semanal}
+Na escala semanal, com $233$ semanas completas sob uma estrutura autorregressiva **AR(1, 2)**, testaram-se as sazonalidades macro. da série semanal.
+
+A sazonalidade anual (M6) consolidou-se como o melhor ajuste da escala semanal (AIC = $1096,868$, BIC = $1117,574$).
+
+\section{Gráficos de Diagnóstico e Previsão}
+Os gráficos a seguir apresentam os ajustes temporais obtidos e o comportamento completo das funções de autocorrelação (ACF) e autocorrelação parcial (PACF) dos resíduos padronizados de Pearson para todas as agregações e modelos ajustados.
+
+\subsection{Gráficos da Escala Horária}
+A Figura~\ref{fig:previsoes_horario} exibe o ajuste horário de $PM_{2,5}$ comparando dados observados com previsões dos modelos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{glarma_previsoes.png}
+\caption{Concentração Horária de $PM_{2,5}$ Observada vs. Ajuste GLARMA Gama (1 semana de detalhe).}
+\label{fig:previsoes_horario}
+\end{figure}
+
+A seguir, as Figuras~\ref{fig:diag_horario_m1}, \ref{fig:diag_horario_m2} e \ref{fig:diag_horario_m3} apresentam as funções ACF e PACF dos resíduos para os Modelos 1, 2 e 3 na escala horária.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_modelo_1_AR1_6.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_modelo_1_AR1_6.png}
+\caption{ACF e PACF dos Resíduos para o Modelo Horário 1 [Baseline AR(1, 6)].}
+\label{fig:diag_horario_m1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_modelo_2_AR1_6.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_modelo_2_AR1_6.png}
+\caption{ACF e PACF dos Resíduos para o Modelo Horário 2 [Sazonalidade Completa + AR(1, 6)].}
+\label{fig:diag_horario_m2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_modelo_3_AR1_24.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_modelo_3_AR1_24.png}
+\caption{ACF e PACF dos Resíduos para o Modelo Horário 3 [Sazonalidade Completa + AR(1, 24)].}
+\label{fig:diag_horario_m3}
+\end{figure}
+
+\subsection{Gráficos da Escala Diária}
+A Figura~\ref{fig:previsoes_diario} plota a média diária observada em comparação com as curvas preditas pelas sazonalidades macro.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{glarma_previsoes_diario.png}
+\caption{Média Diária de $PM_{2,5}$ Observada vs. Ajuste GLARMA Gama para sazonalidades macro (365 dias).}
+\label{fig:previsoes_diario}
+\end{figure}
+
+As Figuras~\ref{fig:diag_diario_m1} a \ref{fig:diag_diario_m7} ilustram as autocorrelações dos resíduos para cada um dos sete modelos diários ajustados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_baseline.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_baseline.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário Baseline [AR(1, 7)].}
+\label{fig:diag_diario_m1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_semanal.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_semanal.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Semanal.}
+\label{fig:diag_diario_m2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_mensal.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_mensal.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Mensal.}
+\label{fig:diag_diario_m3}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_bimestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_bimestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Bimestral.}
+\label{fig:diag_diario_m4}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_quadrimestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_quadrimestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Quadrimestral.}
+\label{fig:diag_diario_m5}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_semestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_semestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Semestral.}
+\label{fig:diag_diario_m6}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_diario_anual.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_diario_anual.png}
+\caption{ACF e PACF dos Resíduos: Modelo Diário com Sazonalidade Anual.}
+\label{fig:diag_diario_m7}
+\end{figure}
+
+\subsection{Gráficos da Escala Semanal}
+A Figura~\ref{fig:previsoes_semanal} exibe a média semanal observada em comparação com as curvas estimadas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{glarma_previsoes_semanal.png}
+\caption{Média Semanal de $PM_{2,5}$ Observada vs. Ajuste GLARMA Gama (série completa).}
+\label{fig:previsoes_semanal}
+\end{figure}
+
+As Figuras~\ref{fig:diag_semanal_m1} a \ref{fig:diag_semanal_m6} exibem a análise residual para os seis modelos semanais ajustados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_baseline.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_baseline.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal Baseline [AR(1, 2)].}
+\label{fig:diag_semanal_m1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_mensal.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_mensal.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal com Sazonalidade Mensal.}
+\label{fig:diag_semanal_m2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_bimestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_bimestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal com Sazonalidade Bimestral.}
+\label{fig:diag_semanal_m3}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_quadrimestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_quadrimestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal com Sazonalidade Quadrimestral.}
+\label{fig:diag_semanal_m4}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_semestral.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_semestral.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal com Sazonalidade Semestral.}
+\label{fig:diag_semanal_m5}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{acf_residuos_semanal_anual.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{pacf_residuos_semanal_anual.png}
+\caption{ACF e PACF dos Resíduos: Modelo Semanal com Sazonalidade Anual.}
+\label{fig:diag_semanal_m6}
+\end{figure}
+
+\section{Efeito do Agrupamento Temporal}
+Comparando as três escalas temporais estudadas, observamos que:
+\begin{enumerate}
+    \item \textbf{Filtro Passa-Baixas}: A média semanal amortece o ruído de alta frequência (variância semanal de $22,57$ vs $31,98$ no diário).
+    \item \textbf{Aumento de $\nu$}: O parâmetro de forma cresce sistematicamente de $\approx 6,4$ (horário) para $\approx 12,5$ (diário) e $\approx 15,9$ (semanal), confirmando a menor dispersão residual após a agregação.
+    \item \textbf{Mudança Sazonal}: Fenômenos antropogênicos diários (tráfego/indústria) perdem espaço para fenômenos macroclimáticos de larga escala (seca e chuva anuais).
+\end{enumerate}
+
+\section{Conclusão}
+Este relatório comprovou que o ciclo sazonal anual de 365,25 dias é a componente mais estável e fisicamente representativa para predição e ajuste do poluente $PM_{2,5}$ na estação EAMA11, governando as escalas agregadas com excelente desempenho estatístico.
+
+\end{document}

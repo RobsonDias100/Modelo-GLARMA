@@ -1,0 +1,23 @@
+# RStudio & R temporary files
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Excel / Office lock files
+~$*
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# OS files
+.DS_Store
+Thumbs.db

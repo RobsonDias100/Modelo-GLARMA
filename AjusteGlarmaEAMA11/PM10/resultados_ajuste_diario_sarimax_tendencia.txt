@@ -1,0 +1,26 @@
+=========================================================
+RELATÓRIO DE AJUSTE DO MODELO GLARMA DIÁRIO - PM10 EAMA11
+=========================================================
+
+Amostra total: 1632 dias completos
+
+---------------------------------------------------------
+1. Modelo Baseline (Apenas Intercepto + AR(1, 7)) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro Estimativa Erro_Padrao   Z_Value       P_Value Significativo
+       Intercepto  3.1161274  0.08340903 37.359593 1.771355e-305         Sim *
+ Phi_1 (AR lag 1)  0.7848135  0.01564188 50.173850  0.000000e+00         Sim *
+ Phi_2 (AR lag 7)  0.1294223  0.01604022  8.068608  7.110408e-16         Sim *
+       Nu (Shape) 10.7132432  0.36934699 29.005904 5.543019e-185         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -5320.07 
+  AIC:                     10648.14 
+  BIC:                     10669.73 
+
+---------------------------------------------------------
+8. Comparação Geral dos Modelos
+---------------------------------------------------------
+         Modelo   LogLik      AIC      BIC
+1 M1 (Baseline) -5320.07 10648.14 10669.73

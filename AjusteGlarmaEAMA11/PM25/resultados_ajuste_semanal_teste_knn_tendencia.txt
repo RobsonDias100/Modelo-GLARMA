@@ -1,0 +1,144 @@
+=========================================================
+RELATÓRIO DE AJUSTE DO MODELO GLARMA SEMANAL (RESÍDUOS NÃO-PADRONIZADOS)
+=========================================================
+
+Amostra total: 200 semanas completas
+
+---------------------------------------------------------
+1. Modelo Baseline (Apenas Intercepto + AR(1, 2)) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro Estimativa Erro_Padrao   Z_Value       P_Value Significativo
+       Intercepto  2.3637249  0.08617439 27.429553 1.218494e-165         Sim *
+ Phi_1 (AR lag 1)  0.5631029  0.06841617  8.230552  1.863521e-16         Sim *
+ Phi_2 (AR lag 2)  0.2221639  0.06797230  3.268448  1.081390e-03         Sim *
+       Nu (Shape) 13.7004988  1.35369954 10.120783  4.468281e-24         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -479.5026 
+  AIC:                     967.0052 
+  BIC:                     980.1985 
+
+---------------------------------------------------------
+2. Modelo Sazonalidade Mensal + AR(1, 2) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro  Estimativa Erro_Padrao    Z_Value       P_Value
+       Intercepto  2.36081265  0.08663642 27.2496552 1.677561e-163
+       sin_mensal  0.01070751  0.02012306  0.5321015  5.946557e-01
+       cos_mensal  0.04323891  0.02052583  2.1065610  3.515565e-02
+ Phi_1 (AR lag 1)  0.56055113  0.06846878  8.1869601  2.679069e-16
+ Phi_2 (AR lag 2)  0.22887638  0.06802253  3.3647144  7.662294e-04
+       Nu (Shape) 14.01990271  1.38563197 10.1180566  4.594473e-24
+ Significativo
+         Sim *
+           Não
+         Sim *
+         Sim *
+         Sim *
+         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -477.138 
+  AIC:                     966.2759 
+  BIC:                     986.0658 
+
+---------------------------------------------------------
+3. Modelo Sazonalidade Bimestral + AR(1, 2) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro  Estimativa Erro_Padrao    Z_Value       P_Value
+       Intercepto  2.38245371  0.09479107 25.1337350 2.128531e-139
+    sin_bimestral -0.07761266  0.03190560 -2.4325720  1.499201e-02
+    cos_bimestral -0.02012213  0.03111618 -0.6466774  5.178407e-01
+ Phi_1 (AR lag 1)  0.55234575  0.06956388  7.9401226  2.019814e-15
+ Phi_2 (AR lag 2)  0.25180756  0.06989576  3.6026155  3.150313e-04
+       Nu (Shape) 14.11323833  1.39496175 10.1172941  4.630398e-24
+ Significativo
+         Sim *
+         Sim *
+           Não
+         Sim *
+         Sim *
+         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -476.4465 
+  AIC:                     964.893 
+  BIC:                     984.6829 
+
+---------------------------------------------------------
+4. Modelo Sazonalidade Quadrimestral + AR(1, 2) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro  Estimativa Erro_Padrao    Z_Value       P_Value
+       Intercepto  2.36554731  0.08661355 27.3115150 3.095944e-164
+       sin_quadri  0.02256576  0.05675947  0.3975681  6.909485e-01
+       cos_quadri -0.03523423  0.05577675 -0.6317010  5.275823e-01
+ Phi_1 (AR lag 1)  0.55947312  0.06833872  8.1867667  2.683377e-16
+ Phi_2 (AR lag 2)  0.22576454  0.06811170  3.3146218  9.176718e-04
+       Nu (Shape) 13.73576301  1.35722407 10.1204829  4.481987e-24
+ Significativo
+         Sim *
+           Não
+           Não
+         Sim *
+         Sim *
+         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -479.2325 
+  AIC:                     970.465 
+  BIC:                     990.2549 
+
+---------------------------------------------------------
+5. Modelo Sazonalidade Semestral + AR(1, 2) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro Estimativa Erro_Padrao    Z_Value       P_Value Significativo
+       Intercepto  2.3529959  0.08124746 28.9608536 2.048712e-184         Sim *
+    sin_semestral  0.1487852  0.07403588  2.0096368  4.446964e-02         Sim *
+    cos_semestral  0.0313205  0.07006531  0.4470187  6.548616e-01           Não
+ Phi_1 (AR lag 1)  0.5479629  0.06840029  8.0111184  1.136699e-15         Sim *
+ Phi_2 (AR lag 2)  0.2264506  0.06808999  3.3257542  8.817965e-04         Sim *
+       Nu (Shape) 13.9818503  1.38182658 10.1183828  4.579191e-24         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -477.4211 
+  AIC:                     966.8421 
+  BIC:                     986.632 
+
+---------------------------------------------------------
+6. Modelo Sazonalidade Anual + AR(1, 2) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro   Estimativa Erro_Padrao    Z_Value      P_Value
+       Intercepto  2.325191031  0.05056511 45.9840988 0.000000e+00
+        sin_anual -0.008603082  0.06711713 -0.1281801 8.980064e-01
+        cos_anual  0.358765794  0.06703594  5.3518426 8.706309e-08
+ Phi_1 (AR lag 1)  0.481203120  0.06697038  7.1853126 6.705359e-13
+ Phi_2 (AR lag 2)  0.167052894  0.06688677  2.4975476 1.250557e-02
+       Nu (Shape) 15.101003832  1.49371895 10.1096688 5.005322e-24
+ Significativo
+         Sim *
+           Não
+         Sim *
+         Sim *
+         Sim *
+         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -469.5466 
+  AIC:                     951.0933 
+  BIC:                     970.8832 
+
+---------------------------------------------------------
+7. Comparação Geral dos Modelos
+---------------------------------------------------------
+                      Modelo    LogLik      AIC      BIC
+1              M1 (Baseline) -479.5026 967.0052 980.1985
+2        M2 (Sazonal Mensal) -477.1380 966.2759 986.0658
+3     M3 (Sazonal Bimestral) -476.4465 964.8930 984.6829
+4 M4 (Sazonal Quadrimestral) -479.2325 970.4650 990.2549
+5     M5 (Sazonal Semestral) -477.4211 966.8421 986.6320
+6         M6 (Sazonal Anual) -469.5466 951.0933 970.8832

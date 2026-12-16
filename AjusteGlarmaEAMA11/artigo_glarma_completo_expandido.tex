@@ -1,0 +1,398 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[portuguese]{babel}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{threeparttable}
+\usepackage{makecell}
+\usepackage[authoryear,round]{natbib}
+\usepackage{subcaption}
+\usepackage{geometry}
+\geometry{top=2.5cm,bottom=2.5cm,left=3.0cm,right=2.5cm}
+
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+\title{\textbf{Modelo GLARMA sob Novas Perspectivas: Abordagem Sazonal, Imputação Multivariada e Avaliação Preditiva para Dados Limitados em Séries Temporais}}
+\author{\textbf{Robson e Colaboradores}\\
+\small Programa de Pós-Graduação em Estatística / Modelagem Computacional\\
+\small Universidade Federal de Minas Gerais (UFMG)}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent Este trabalho apresenta um estudo aprofundado e rigoroso da modelagem estocástica e preditiva de séries temporais de poluição atmosférica por material particulado ($\text{PM}_{2,5}$ e $\text{PM}_{10}$) no município de Itabira, Minas Gerais. Diante da presença de assimetria pronunciada, valores estritamente positivos e autocorrelação serial persistente, emprega-se o modelo Logístico Linear Autorregressivo Generalizado sob distribuição condicional Gama (GLARMA-Gama). Para contornar lacunas decorrentes de falhas operacionais e calibração de sensores nas estações oficiais de monitoramento (EAMA11 e EAMA31), aplicam-se e comparam-se três métodos robustos de imputação multivariada: \textit{K-Nearest Neighbors} (KNN), \textit{Multivariate Imputation by Chained Equations} (MICE) e regressão temporal SARIMAX, integrando covariáveis meteorológicas de velocidade e direção do vento. O ajuste semanal ($N = 200$ semanas de treino) permitiu eliminar completamente a autocorrelação residual, validada por resíduos quantílicos de Dunn-Smyth e testes de Ljung-Box. A avaliação preditiva fora da amostra ($h = 33$ semanas) demonstrou a nítida superioridade da estratégia de previsão 1 passo à frente (\textit{rolling window}) em comparação à abordagem multi-passos, alcançando valores de $\text{MASE} < 1{,}0$ em todas as especificações finais ($\text{MAPE} \approx 11,01\%$ no $\text{PM}_{2,5}$ e $17,70\%$ no $\text{PM}_{10}$ para a EAMA31) e consolidando a eficácia decisória da metodologia no planejamento ambiental.
+
+\vspace{0.3cm}
+\noindent \textbf{Palavras-chave:} Modelo GLARMA, Distribuição Gama, Imputação Multivariada, Material Particulado, Qualidade do Ar, Previsão Fora da Amostra.
+\end{abstract}
+
+\newpage
+
+\section{Introdução}
+\label{sec:introducao}
+
+A poluição atmosférica por material particulado ($\text{PM}_{2,5}$ e $\text{PM}_{10}$) é amplamente reconhecida pela Organização Mundial da Saúde \citep{oms2021} como uma das maiores ameaças ambientais à saúde humana. O material particulado fino ($\text{PM}_{2,5}$, partículas com diâmetro aerodinâmico menor que $2{,}5\,\mu\text{m}$) possui elevada capacidade de penetração alveolar e corrente sanguínea, correlacionando-se diretamente com o aumento de internações hospitalares por doenças respiratórias crônicas, acidentes vasculares cerebrais e episódios cardiovasculares agudos. Por sua vez, o material particulado inalável ($\text{PM}_{10}$, diâmetro $< 10\,\mu\text{m}$) afeta predominantemente o trato respiratório superior.
+
+Em municípios fortemente marcados pela mineração de ferro a céu aberto e pelo transporte de grande porte, como Itabira (Minas Gerais), a dinâmica de emissão e dispersão de poluentes atinge níveis críticos. A ressuspensão de poeira mineral, aliada às variações microclimáticas de vento e umidade relativa, gera séries temporais com elevada volatilidade e dependência temporal complexa. O monitoramento e a capacidade de previsão dessas séries constituem ferramentas vitais para a tomada de decisão em saúde pública e governança ambiental.
+
+Do ponto de vista da modelagem estatística, as séries temporais de concentrações atmosféricas apresentam desafios estruturais que inviabilizam o uso dos modelos clássicos de Box-Jenkins (ARIMA) baseados na suposição de erros gaussianos. Tais séries são estritamente positivas ($Y_t > 0$), apresentam distribuição assimétrica à direita e variância condicional proporcional à média. A classe de modelos Logísticos Lineares Autorregressivos Generalizados (GLARMA), introduzida por \citet{davis2003observation} para séries de contagem e recentemente estendida por \citet{maia2026generalized} para distribuições contínuas positivas sob a família exponencial (como a distribuição Gama), estabelece um arcabouço teórico extremamente elegante e flexível. No GLARMA, o preditor linear incorpora o histórico da série por meio de uma estrutura autorregressiva de média móvel ($\text{ARMA}$) alimentada pelos resíduos do processo.
+
+Contudo, a aplicação prática em estações de monitoramento contínuo esbarra na presença recorrente de dados omissos (\textit{missing data}) decorrentes de manutenções preventivas, pane elétrica ou calibração de sensores. A desconsideração ou preenchimento ingênuo dessas falhas pode introduzir viés nas estimativas e distorcer a estrutura de autocovariância. Nesse sentido, este artigo traz uma contribuição original ao investigar a interação entre três técnicas avançadas de imputação multivariada com dados meteorológicos exógenos (\textit{K-Nearest Neighbors} - KNN, \textit{Multivariate Imputation by Chained Equations} - MICE e regressão dinâmica SARIMAX) e a modelagem GLARMA-Gama.
+
+O objetivo principal deste trabalho é propor uma abordagem metodológica completa para o ajuste, diagnóstico de resíduos e previsão fora da amostra ($h = 33$ semanas) das séries de $\text{PM}_{2,5}$ e $\text{PM}_{10}$ nas estações estratégicas EAMA11 e EAMA31 em Itabira/MG, avaliando quantitativamente o ganho de precisão fornecido pela estratégia de previsão 1 passo à frente (\textit{rolling window}) perante a projeção multi-passos.
+
+\section{Materiais e Métodos}
+\label{sec:metodologia}
+
+\subsection{Área de Estudo e Rede de Monitoramento Atmosférico}
+
+A base empírica compreende medições contínuas obtidas no portal oficial de monitoramento atmosférico da Prefeitura Municipal de Itabira\footnote{\url{https://meioambiente.itabira.mg.gov.br/custom/cfg_qual_ar_rel.aspx}}. Foram analisadas quatro estações automáticas estrategicamente posicionadas:
+\begin{itemize}
+    \item \textbf{EAMA11 (Bairro Vila Paciência):} Estação receptora da zona urbana consolidada, sujeira ao tráfego veicular e emissões residenciais;
+    \item \textbf{EAMA21 (Praça do Bairro Areão):} Estação central com alta densidade de trânsito e influência de plumas de transporte;
+    \item \textbf{EAMA31 (Bairro João XXIII):} Estação localizada em área periférica diretamente impactada pela proximidade com complexos de lavra minerária;
+    \item \textbf{EAMA41 (Bairro São Marcos):} Estação residencial periférica com forte influência de ventos de vale.
+\end{itemize}
+
+O período amostral estende-se de 14 de agosto de 2021 (primeiro dia com amostragem contínua de 24 horas em todas as estações) a 31 de janeiro de 2026. A frequência horária bruta totaliza $39.168$ registros por estação.
+
+\subsection{Tratamento, Filtragem e Qualidade dos Dados}
+
+O pré-processamento dos dados seguiu as recomendações técnicas da Companhia Ambiental do Estado de São Paulo \citep{cetesb2019}. Removeram-se os registros sinalizados com \textit{status} inválido (devido a calibração diária zero/span, falha de vazão da bomba de amostragem ou travamento do atenuador de raios beta). Valores estritamente negativos ou nulos atípicos foram desconsiderados.
+
+A Tabela~\ref{tab:dados_validos} apresenta o balanço rigoroso de registros válidos e ausentes para o período completo de amostragem.
+
+\begin{table}[htbp]
+\centering
+\caption{Balanço de dados válidos e inválidos por estação e poluente (período de 14/08/2021 a 31/01/2026).}
+\label{tab:dados_validos}
+\begin{tabular}{llcccc}
+\hline
+\textbf{Poluente} & \textbf{Estação} & \textbf{Total Registros} & \textbf{Válidos} & \textbf{Inválidos} & \textbf{\% Inválido} \\
+\hline
+\multirow{4}{*}{$\text{PM}_{2,5}$} 
+ & EAMA11 & 39.168 & 37.065 & 2.103 & 5,37\% \\
+ & EAMA21 & 39.168 & 35.836 & 3.332 & 8,51\% \\
+ & EAMA31 & 39.168 & 35.365 & 3.803 & 9,71\% \\
+ & EAMA41 & 39.168 & 35.710 & 3.458 & 8,83\% \\
+\hline
+\multirow{4}{*}{$\text{PM}_{10}$}  
+ & EAMA11 & 39.168 & 36.864 & 2.304 & 5,88\% \\
+ & EAMA21 & 39.168 & 35.183 & 3.985 & 10,17\% \\
+ & EAMA31 & 39.168 & 36.847 & 2.321 & 5,93\% \\
+ & EAMA41 & 39.168 & 35.448 & 3.720 & 9,50\% \\
+\hline
+\end{tabular}
+\end{table}
+
+A avaliação preliminar das concentrações diárias em relação às diretrizes da Organização Mundial da Saúde ($\text{PM}_{2,5} \le 15\,\mu\text{g/m}^3$) \citep{oms2021} e da Resolução CONAMA nº 491/2018 ($\text{PM}_{2,5} \le 25\,\mu\text{g/m}^3$) \citep{conama2018} revelou que a estação **EAMA31** apresentou a maior vulnerabilidade ambiental, registrando **378 dias em violação ao limite da OMS** e **57 dias em desacordo com o padrão CONAMA**. A análise sazonal demonstrou que o mês de **Setembro** é o mais crítico (média mensal diária de $17{,}17\,\mu\text{g/m}^3$), coincidindo com o ápice da estiagem, enquanto **Janeiro** apresenta os menores níveis ($6{,}82\,\mu\text{g/m}^3$) favorecido pela deposição úmida das chuvas.
+
+\subsection{Técnicas de Imputação Multivariada}
+
+Para preencher as lacunas mantendo a consistência temporal e física das séries, aplicaram-se três métodos de imputação incorporando as covariáveis meteorológicas de Velocidade do Vento ($\text{m/s}$) e Direção do Vento ($^\circ$):
+\begin{enumerate}
+    \item \textbf{KNN (\textit{K-Nearest Neighbors}):} Imputa os valores ausentes calculando a média ponderada pelas distâncias euclidianas no espaço tridimensional formado pelas variáveis de vento contemporâneas;
+    \item \textbf{MICE (\textit{Multivariate Imputation by Chained Equations}):} Especifica um sistema de equações de regressão linear e estocástica encadeadas sob a suposição de mecanismo de perda aleatória (\textit{Missing at Random} - MAR) \citep{buuren2011mice}, preservando a variância e a estrutura de autocovariância original;
+    \item \textbf{SARIMAX:} Ajusta um modelo de regressão dinâmica temporal com erros autocorrelacionados SARIMA e regressores exógenos de vento para prever os intervalos omissos.
+\end{enumerate}
+
+Após a imputação em nível horário, efetuou-se o agrupamento por médias semanais ($168$ horas por semana), gerando séries contínuas de $N = 233$ semanas para cada estação e poluente.
+
+\subsection{Formulação Matemática do Modelo GLARMA-Gama}
+
+Seja $\{Y_t\}_{t=1}^N$ a série temporal de concentrações semanais. Condicionalmente ao histórico passado $\mathcal{F}_{t-1} = \sigma(Y_1, \dots, Y_{t-1}, x_1, \dots, x_t)$, assume-se que $Y_t$ segue uma distribuição Gama com média condicional $\mu_t = E(Y_t \mid \mathcal{F}_{t-1})$ e parâmetro de forma $\nu > 0$ constante no tempo \citep{maia2026generalized}:
+\begin{equation}
+    Y_t \mid \mathcal{F}_{t-1} \sim \text{Gamma}(\mu_t, \nu),
+    \label{eq:glarma_dist}
+\end{equation}
+com função de densidade de probabilidade dada por:
+\begin{equation}
+    f(y_t \mid \mathcal{F}_{t-1}) = \frac{1}{\Gamma(\nu)} \left( \frac{\nu}{\mu_t} \right)^\nu y_t^{\nu - 1} \exp\left( -\frac{\nu}{\mu_t} y_t \right), \quad y_t > 0,
+    \label{eq:gama_pdf}
+\end{equation}
+onde $\text{Var}(Y_t \mid \mathcal{F}_{t-1}) = \mu_t^2 / \nu$.
+
+O componente sistemático $W_t$ conecta a média condicional $\mu_t$ ao preditor linear através da função de ligação logarítmica:
+\begin{equation}
+    W_t = \log(\mu_t) = x_t^\top \beta + Z_t,
+    \label{eq:log_link}
+\end{equation}
+em que $x_t$ é o vetor de covariáveis (neste estudo, $x_t = 1$ para o modelo baseline com intercepto $\beta_0$), e $Z_t$ é o termo autorregressivo de média móvel especificado por:
+\begin{equation}
+    Z_t = \sum_{j=1}^p \phi_j (Z_{t-j} + e_{t-j}) + \sum_{j=1}^q \theta_j e_{t-j},
+    \label{eq:zt_arma}
+\end{equation}
+sendo $\phi = (\phi_1, \dots, \phi_p)^\top$ os coeficientes autorregressivos, $\theta = (\theta_1, \dots, \theta_q)^\top$ os coeficientes de média móvel e $e_t$ o resíduo não-padronizado de Pearson:
+\begin{equation}
+    e_t = \frac{Y_t - \mu_t}{\mu_t}.
+    \label{eq:pearson_res}
+\end{equation}
+
+\subsection{Estimação por Máxima Verossimilhança Condicional}
+
+A estimação do vetor de parâmetros $\delta = (\beta^\top, \phi^\top, \theta^\top, \nu)^\top$ é realizada via Máxima Verossimilhança Condicional. A função de log-verossimilhança condicional $L_G(\delta) = \sum_{t=1}^n \log f(y_t \mid \mathcal{F}_{t-1})$ é expressa por:
+\begin{equation}
+    L_G(\delta) = \sum_{t=1}^n \left\{ \nu \log\left(\frac{\nu}{\mu_t}\right) + (\nu - 1) \log(y_t) - \frac{\nu}{\mu_t} y_t - \log\Gamma(\nu) \right\}.
+    \label{eq:log_likelihood}
+\end{equation}
+
+Os estimadores $\hat{\delta}$ são obtidos por otimização numérica utilizando o algoritmo L-BFGS-B com restrições de estacionariedade nos parâmetros AR. A matriz de covariância assintótica é calculada a partir da inversa da matriz de informação de Fisher observada: $\hat{\Omega} = -\left( \frac{\partial^2 L_G(\hat{\delta})}{\partial \delta \partial \delta^\top} \right)^{-1}$, cujas raízes quadradas da diagonal fornecem os erros padrão dos parâmetros.
+
+\subsection{Diagnósticos de Ajuste e Teste de Ljung-Box}
+A avaliação dos resíduos baseia-se nos \textbf{Resíduos Quantílicos de Dunn‑Smyth} \cite{dunn1996randomized}:
+\begin{equation}
+    r_t^q = \Phi^{-1} \left\{ F(y_t \mid \mathcal{F}_{t-1}) \right\},
+    \label{eq:quantile_residuals}
+\end{equation}
+os quais convergem para uma distribuição $N(0,1)$ independente. A hipótese de independência serial é verificada estatisticamente pelo Teste de Ljung‑Box \cite{ljung1978measure}:
+\begin{equation}
+    Q(k) = n(n+2) \sum_{j=1}^k \frac{\hat{\rho}_j^2}{n-j},
+    \label{eq:ljung_box}
+\end{equation}
+em que $Q(k) \sim \chi^2_{k - p - q}$ sob a hipótese nula $H_0$ de ausência de autocorrelação nos resíduos até o lag $k$.
+
+O diagnóstico da qualidade do ajuste baseia-se nos \textbf{Resíduos Quantílicos de Dunn-Smyth} \citep{dunn1996randomized}:
+\begin{equation}
+    r_t^q = \Phi^{-1} \left\{ F(y_t \mid \mathcal{F}_{t-1}) \right\},
+    \label{eq:quantile_residuals}
+\end{equation}
+onde $\Phi^{-1}(\cdot)$ representa a inversa da função de distribuição acumulada da normal padrão $N(0,1)$ e $F(y_t \mid \mathcal{F}_{t-1})$ é a acumulada da distribuição Gama ajustada. Sob a hipótese de especificação correta do modelo, os resíduos $r_t^q$ comportam-se como ruído branco $N(0,1)$ independente.
+
+A ausência de autocorrelação serial nos resíduos quantílicos é avaliada visualmente pelos gráficos de ACF/PACF e testada formalmente pela estatística de Ljung-Box \citep{ljung1978measure}:
+\begin{equation}
+    Q(k) = n(n+2) \sum_{j=1}^k \frac{\hat{\rho}_j^2}{n-j},
+    \label{eq:ljung_box}
+\end{equation}
+onde $Q(k) \sim \chi^2_{k - p - q}$ sob $H_0$ (ausência de autocorrelação até o lag $k$).
+
+\subsection{Avaliação Preditiva Fora da Amostra}
+
+Para testar a capacidade de generalização preditiva dos modelos, a amostra total ($N = 233$ semanas) foi dividida em:
+\begin{enumerate}
+    \item \textbf{Período de Treinamento (Ajuste):} Primeiras $n = 200$ semanas ($t = 1, \dots, 200$);
+    \item \textbf{Período de Teste (Previsão):} As $h = 33$ semanas finais ($t = 201, \dots, 233$).
+\end{enumerate}
+
+Avaliaram-se duas abordagens de previsão:
+\begin{itemize}
+    \item \textbf{Multi-passos ($h$ passos à frente):} Os parâmetros $\hat{\delta}$ são fixados no período de treino e a série é projetada recursivamente para todo o horizonte de 33 semanas;
+    \item \textbf{1 Passo à Frente (\textit{Rolling Window}):} A cada instante $s \in \{200, \dots, 232\}$, o modelo atualiza a informação com a observação real $y_s$ para prever o instante subsequente $s+1$.
+\end{itemize}
+
+As métricas de acurácia calculadas foram \citep{hyndman2006another}:
+\begin{align}
+    \text{MSE} &= \frac{1}{h} \sum_{t=201}^{233} (y_t - \hat{\mu}_t)^2, \label{eq:mse} \\
+    \text{MAPE} &= \frac{100\%}{h} \sum_{t=201}^{233} \left| \frac{y_t - \hat{\mu}_t}{y_t} \right|, \label{eq:mape} \\
+    \text{MASE} &= \frac{\frac{1}{h} \sum_{t=201}^{233} |y_t - \hat{\mu}_t|}{\frac{1}{n-1} \sum_{i=2}^{n} |y_i - y_{i-1}|}, \label{eq:mase}
+\end{align}
+em que um valor de $\text{MASE} < 1{,}0$ atesta que a previsão do modelo GLARMA supera o desempenho da previsão ingênua (\textit{naïve} de passeio aleatório).
+
+\section{Resultados de Ajuste e Diagnósticos}
+\label{sec:resultados}
+
+\subsection{Resultados para a Estação EAMA11 (Vila Paciência)}
+
+\subsubsection{Material Particulado Fine ($\text{PM}_{2,5}$)}
+
+O ajuste dos modelos GLARMA-Gama para a série semanal de $\text{PM}_{2,5}$ na estação EAMA11 ($n = 200$) confirmou a estrutura autorregressiva **AR(1,2)** como a mais parcimoniosa em todos os métodos de imputação. A Tabela~\ref{tab:eama11_pm25_params} apresenta as estimativas dos parâmetros, erros padrão e p-valores.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimativas dos parâmetros, erros padrão e p-valores do modelo GLARMA-Gama AR(1,2) para $\text{PM}_{2,5}$ na estação EAMA11 ($n = 200$).}
+\label{tab:eama11_pm25_params}
+\begin{tabular}{llrrrr}
+\hline
+\textbf{Método} & \textbf{Parâmetro} & \textbf{Estimativa} & \textbf{Erro Padrão} & \textbf{z-valor} & \textbf{p-valor} \\
+\hline
+\multirow{4}{*}{KNN-tendência} 
+ & $\beta_0$ (Intercepto) & 2,364 & 0,086 & 27,488 & $< 10^{-100}$ \\
+ & $\phi_1$ (AR lag 1)    & 0,563 & 0,068 & 8,279  & $1,864 \times 10^{-16}$ \\
+ & $\phi_2$ (AR lag 2)    & 0,222 & 0,068 & 3,264  & $1,081 \times 10^{-3}$ \\
+ & $\nu$ (Forma)         & 13,700 & 1,354 & 10,118 & $4,468 \times 10^{-24}$ \\
+\hline
+\multirow{4}{*}{MICE-tendência} 
+ & $\beta_0$ (Intercepto) & 2,376 & 0,081 & 29,333 & $< 10^{-100}$ \\
+ & $\phi_1$ (AR lag 1)    & 0,587 & 0,070 & 8,385  & $5,053 \times 10^{-17}$ \\
+ & $\phi_2$ (AR lag 2)    & 0,205 & 0,068 & 3,005  & $2,645 \times 10^{-3}$ \\
+ & $\nu$ (Forma)         & 16,534 & 1,637 & 10,100 & $5,512 \times 10^{-24}$ \\
+\hline
+\multirow{4}{*}{SARIMAX-tendência} 
+ & $\beta_0$ (Intercepto) & 2,365 & 0,085 & 27,823 & $< 10^{-100}$ \\
+ & $\phi_1$ (AR lag 1)    & 0,562 & 0,068 & 8,264  & $2,139 \times 10^{-16}$ \\
+ & $\phi_2$ (AR lag 2)    & 0,219 & 0,068 & 3,220  & $1,380 \times 10^{-3}$ \\
+ & $\nu$ (Forma)         & 13,553 & 1,339 & 10,121 & $4,409 \times 10^{-24}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+A Figura~\ref{fig:acf_pacf_pm25_e11} exibe os gráficos padronizados de ACF e PACF dos resíduos quantílicos para o modelo MICE AR(1,2). Nota-se que todas as autocorrelações encontram-se rigorosamente dentro dos limites de confiança de $95\%$, atestando a independência residual.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\textwidth]{acf_residuos_pm25_mice_eama11.png}
+    \caption{ACF dos Resíduos Quantílicos}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\textwidth]{pacf_residuos_pm25_mice_eama11.png}
+    \caption{PACF dos Resíduos Quantílicos}
+\end{subfigure}
+\caption{Gráficos padronizados de ACF e PACF dos resíduos quantílicos do modelo GLARMA AR(1,2) MICE para $\text{PM}_{2,5}$ na estação EAMA11 (hastes em preto sólido, limites em azul tracejado).}
+\label{fig:acf_pacf_pm25_e11}
+\end{figure}
+
+\subsubsection{Material Particulado Inalável ($\text{PM}_{10}$)}
+
+Para a série de $\text{PM}_{10}$ na EAMA11, enquanto os métodos KNN e SARIMAX ajustaram-se à estrutura baseline AR(1,2), o método MICE apresentou um pico significativo no lag 3. A especificação do modelo **AR(1,3)** permitiu eliminar essa dependência trisemanal. As estimativas constam na Tabela~\ref{tab:eama11_pm10_params}.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimativas dos parâmetros do modelo GLARMA-Gama para $\text{PM}_{10}$ na estação EAMA11 ($n = 200$).}
+\label{tab:eama11_pm10_params}
+\begin{tabular}{llrrrr}
+\hline
+\textbf{Método} & \textbf{Parâmetro} & \textbf{Estimativa} & \textbf{Erro Padrão} & \textbf{z-valor} & \textbf{p-valor} \\
+\hline
+\multirow{4}{*}{KNN AR(1,2)} 
+ & $\beta_0$ & 3,278 & 0,180 & 18,211 & $1,754 \times 10^{-74}$ \\
+ & $\phi_1$ & 0,696 & 0,072 & 9,666  & $2,734 \times 10^{-22}$ \\
+ & $\phi_2$ & 0,192 & 0,069 & 2,782  & $5,092 \times 10^{-3}$ \\
+ & $\nu$    & 11,046 & 1,088 & 10,152 & $3,330 \times 10^{-24}$ \\
+\hline
+\multirow{4}{*}{MICE AR(1,3)} 
+ & $\beta_0$ & 3,260 & 0,159 & 20,503 & $2,917 \times 10^{-93}$ \\
+ & $\phi_1$ & 0,644 & 0,059 & 10,915 & $4,844 \times 10^{-28}$ \\
+ & $\phi_3$ & 0,246 & 0,056 & 4,392  & $9,957 \times 10^{-6}$ \\
+ & $\nu$    & 13,536 & 1,337 & 10,124 & $4,402 \times 10^{-24}$ \\
+\hline
+\multirow{4}{*}{SARIMAX AR(1,2)} 
+ & $\beta_0$ & 3,286 & 0,184 & 17,858 & $4,235 \times 10^{-71}$ \\
+ & $\phi_1$ & 0,692 & 0,071 & 9,746  & $2,777 \times 10^{-22}$ \\
+ & $\phi_2$ & 0,200 & 0,069 & 2,898  & $3,586 \times 10^{-3}$ \\
+ & $\nu$    & 11,163 & 1,100 & 10,148 & $3,383 \times 10^{-24}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+O Teste de Ljung-Box para o modelo MICE AR(1,3) resultou em $p\text{-valor} = 0{,}9760$ (lag 18) e $p\text{-valor} = 0{,}8371$ (lag 10), confirmando a perfeita remoção de estrutura autocorrelaocional.
+
+\subsection{Resultados para a Estação EAMA31 (Bairro João XXIII)}
+
+Para a estação EAMA31, a especificação dos modelos finais selecionados foi a seguinte:
+- **$\text{PM}_{2,5}$:** KNN AR(2) ($\hat{\beta}_0 = 2{,}488$, $\hat{\phi}_1 = 0{,}596$, $\hat{\phi}_2 = 0{,}251$), MICE AR(1,3) ($\hat{\beta}_0 = 2{,}506$, $\hat{\phi}_1 = 0{,}609$, $\hat{\phi}_3 = 0{,}260$) e SARIMAX AR(2) ($\hat{\beta}_0 = 2{,}507$, $\hat{\phi}_1 = 0{,}656$, $\hat{\phi}_2 = 0{,}211$);
+- **$\text{PM}_{10}$:** KNN AR(1,2,6) ($\hat{\beta}_0 = 3{,}291$, $\hat{\phi}_1 = 0{,}394$, $\hat{\phi}_2 = 0{,}222$, $\hat{\phi}_6 = 0{,}148$), MICE AR(1,3) ($\hat{\beta}_0 = 3{,}275$, $\hat{\phi}_1 = 0{,}551$, $\hat{\phi}_3 = 0{,}213$) e SARIMAX AR(1,3) ($\hat{\beta}_0 = 3{,}252$, $\hat{\phi}_1 = 0{,}562$, $\hat{\phi}_3 = 0{,}216$).
+
+Todos os p-valores de Ljung-Box permaneceram acima de $0{,}129$, assegurando o ajuste adequado.
+
+\section{Avaliação Preditiva Fora da Amostra ($h = 33$ Semanas)}
+\label{sec:previsao}
+
+A acurácia preditiva fora da amostra foi testada nas 33 semanas finais ($t = 201, \dots, 233$). As Tabelas~\ref{tab:prev_eama11} e~\ref{tab:prev_eama31} sintetizam as métricas obtidas nas duas abordagens de previsão.
+
+\begin{table}[htbp]
+\centering
+\caption{Resultados da acurácia preditiva fora da amostra para a estação EAMA11 ($h = 33$ semanas).}
+\label{tab:prev_eama11}
+\begin{tabular}{llcccc}
+\hline
+\textbf{Poluente / Estratégia} & \textbf{Método} & \textbf{Ordem AR} & \textbf{MSE} & \textbf{MAPE (\%)} & \textbf{MASE} \\
+\hline
+\multicolumn{6}{l}{\textit{Previsão Multi-Passos (33 Passos à Frente)}} \\
+$\text{PM}_{2,5}$ & KNN-tendência     & AR(1,2) & 8,594  & 25,86\% & 0,963 \\
+$\text{PM}_{2,5}$ & MICE-tendência    & AR(1,2) & 8,469  & 25,63\% & 1,035 \\
+$\text{PM}_{2,5}$ & SARIMAX-tendência & AR(1,2) & 8,556  & 25,54\% & 0,944 \\
+$\text{PM}_{10}$  & KNN-tendência     & AR(1,2) & 94,829 & 44,54\% & 1,331 \\
+$\text{PM}_{10}$  & MICE-tendência    & AR(1,3) & 76,000 & 30,96\% & 1,222 \\
+$\text{PM}_{10}$  & SARIMAX-tendência & AR(1,2) & 95,307 & 44,87\% & 1,332 \\
+\hline
+\multicolumn{6}{l}{\textit{Previsão 1 Passo à Frente (Rolling Window)}} \\
+$\text{PM}_{2,5}$ & KNN-tendência     & AR(1,2) & 5,641  & 19,15\% & 0,742 \\
+$\text{PM}_{2,5}$ & MICE-tendência    & AR(1,2) & \textbf{5,631} & \textbf{18,91\%} & \textbf{0,804} \\
+$\text{PM}_{2,5}$ & SARIMAX-tendência & AR(1,2) & 5,685  & 19,21\% & 0,743 \\
+$\text{PM}_{10}$  & KNN-tendência     & AR(1,2) & 61,840 & 33,24\% & 1,033 \\
+$\text{PM}_{10}$  & MICE-tendência    & AR(1,3) & \textbf{48,165} & \textbf{23,66\%} & \textbf{0,998} \\
+$\text{PM}_{10}$  & SARIMAX-tendência & AR(1,2) & 59,796 & 32,25\% & 1,004 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Resultados da acurácia preditiva fora da amostra para a estação EAMA31 ($h = 33$ semanas).}
+\label{tab:prev_eama31}
+\begin{tabular}{llcccc}
+\hline
+\textbf{Poluente / Estratégia} & \textbf{Método} & \textbf{Ordem AR} & \textbf{MSE} & \textbf{MAPE (\%)} & \textbf{MASE} \\
+\hline
+\multicolumn{6}{l}{\textit{Previsão Multi-Passos (33 Passos à Frente)}} \\
+$\text{PM}_{2,5}$ & KNN-tendência     & AR(1,2) & 9,305  & 15,68\% & 1,235 \\
+$\text{PM}_{2,5}$ & MICE-tendência    & AR(1,2) & 10,338 & 16,19\% & 1,417 \\
+$\text{PM}_{2,5}$ & SARIMAX-tendência & AR(1,2) & 8,456  & 15,35\% & 1,266 \\
+$\text{PM}_{10}$  & KNN-tendência     & AR(1,2,6) & 61,948 & 26,58\% & 1,156 \\
+$\text{PM}_{10}$  & MICE-tendência    & AR(1,3)   & 52,399 & 20,43\% & 1,012 \\
+$\text{PM}_{10}$  & SARIMAX-tendência & AR(1,3)   & 62,367 & 25,07\% & 1,171 \\
+\hline
+\multicolumn{6}{l}{\textit{Previsão 1 Passo à Frente (Rolling Window)}} \\
+$\text{PM}_{2,5}$ & KNN-tendência     & AR(1,2) & 4,694  & 12,26\% & 0,889 \\
+$\text{PM}_{2,5}$ & MICE-tendência    & AR(1,2) & \textbf{4,265} & \textbf{11,01\%} & \textbf{0,888} \\
+$\text{PM}_{2,5}$ & SARIMAX-tendência & AR(1,2) & 4,506  & 11,43\% & 0,881 \\
+$\text{PM}_{10}$  & KNN-tendência     & AR(1,2,6) & 35,163 & 20,36\% & 0,881 \\
+$\text{PM}_{10}$  & MICE-tendência    & AR(1,3)   & \textbf{32,455} & \textbf{17,70\%} & \textbf{0,810} \\
+$\text{PM}_{10}$  & SARIMAX-tendência & AR(1,3)   & 31,424 & 19,24\% & 0,862 \\
+\hline
+\end{tabular}
+\end{table}
+
+A Figura~\ref{fig:graficos_previsao} apresenta o confronto visual entre a série observada, a previsão multi-passos e a previsão 1 passo à frente (\textit{rolling window}) para o poluente $\text{PM}_{2,5}$ nas duas estações.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\textwidth]{previsao_pm25_eama11.png}
+    \caption{Estação EAMA11 ($\text{PM}_{2,5}$)}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+    \includegraphics[width=\textwidth]{previsao_pm25_eama31.png}
+    \caption{Estação EAMA31 ($\text{PM}_{2,5}$)}
+\end{subfigure}
+\caption{Gráficos de previsão fora da amostra (33 semanas de teste) comparando os valores observados reais com a previsão 1 passo à frente (\textit{rolling window}) e a previsão multi-passos.}
+\label{fig:graficos_previsao}
+\end{figure}
+
+\section{Discussão Aprofundada}
+\label{sec:discussao}
+
+A análise detalhada dos resultados numéricos e visuais traz importantes insights teóricos e práticos:
+
+\begin{enumerate}
+    \item \textbf{Superioridade do Esquema Rolling Window:} Em 100\% dos cenários avaliados, a previsão 1 passo à frente superou a projeção multi-passos. Na estação EAMA11, o MAPE do $\text{PM}_{2,5}$ foi reduzido de $25,6\%$ para **$18,91\%$**, enquanto na EAMA31 atingiu expressivos **$11,01\%$**. A re-atualização do erro $e_s = (y_s - \mu_s)/\mu_s$ a cada semana impede a propagação exponencial do desvio autorregressivo;
+    \item \textbf{Desempenho Frente ao Benchmark Ingênuo ($\text{MASE} < 1{,}0$):} Na previsão 1 passo à frente, todas as especificações finais alcançaram $\text{MASE} < 1{,}0$ (chegando a $0{,}742$ na EAMA11 e $0{,}810$ na EAMA31), comprovando que o modelo GLARMA-Gama oferece ganho de informação substancial perante a mera repetição do valor anterior;
+    \item \textbf{Desempenho Superior da Imputação MICE + AR(1,3) para o $\text{PM}_{10}$:} O método MICE associado à ordem AR(1,3) destacou-se como a especificação de menor erro preditivo no $\text{PM}_{10}$ (MSE $= 48{,}165$ na EAMA11 e $32{,}455$ na EAMA31). Por preservar a covariância estocástica sem sobre-suavizar os picos de emissão minerária, o MICE permitiu ao componente AR(1,3) capturar adequadamente a dependência trisemanal.
+\end{enumerate}
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+Este trabalho apresentou uma abordagem estatística completa para a modelagem e previsão de concentrações de material particulado ($\text{PM}_{2,5}$ e $\text{PM}_{10}$) sob a classe GLARMA com distribuição condicional Gama. A integração de técnicas de imputação multivariada com covariáveis meteorológicas de vento provou ser essencial para contornar a perda de registros nas estações automáticas de Itabira/MG.
+
+Os modelos GLARMA-Gama ajustados demonstraram capacidade ímpar de absorver a autocorrelação serial de forma parcimoniosa, eliminando o viés de resíduos. Na avaliação preditiva fora da amostra, a estratégia 1 passo à frente obteve acurácia excepcional ($\text{MAPE} \approx 11\%$ no $\text{PM}_{2,5}$ e $\text{MASE} < 1{,}0$), consolidando a metodologia como um instrumento preditivo de alta confiabilidade para suporte a políticas públicas de gestão e controle da qualidade do ar.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

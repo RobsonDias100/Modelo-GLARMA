@@ -1,0 +1,26 @@
+=========================================================
+RELATÓRIO DE AJUSTE DO MODELO GLARMA SEMANAL - PM2,5 EAMA11
+=========================================================
+
+Amostra total: 200 semanas completas
+
+---------------------------------------------------------
+1. Modelo Baseline (Apenas Intercepto + AR(1, 2)) 
+---------------------------------------------------------
+Parâmetros Estimados e Significância (Teste de Wald):
+        Parametro Estimativa Erro_Padrao   Z_Value       P_Value Significativo
+       Intercepto  2.3650669  0.08517089 27.768489 1.042265e-169         Sim *
+ Phi_1 (AR lag 1)  0.5624371  0.06847278  8.214025  2.138952e-16         Sim *
+ Phi_2 (AR lag 2)  0.2186114  0.06834044  3.198859  1.379726e-03         Sim *
+       Nu (Shape) 13.5529170  1.33894519 10.122085  4.409214e-24         Sim *
+
+Métricas:
+  Log-Verossimilhança:     -480.8459 
+  AIC:                     969.6918 
+  BIC:                     982.885 
+
+---------------------------------------------------------
+7. Comparação Geral dos Modelos
+---------------------------------------------------------
+         Modelo    LogLik      AIC     BIC
+1 M1 (Baseline) -480.8459 969.6918 982.885
