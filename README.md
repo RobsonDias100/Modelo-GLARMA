@@ -72,5 +72,5 @@ Modelo-GLARMA/
 
 **Robson Dias Carvalho Soares**  
 Estudante de Engenharia de Computação — UNIFEI (Campus Itabira)  
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/robson-carvalho-72ba45270/)
 [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/RobsonDias100)
+[![Gmail](https://img.shields.io/badge/Gmail-D14836?style=flat-square&logo=gmail&logoColor=white)](mailto:robsondias653@gmail.com)
